@@ -10,7 +10,11 @@ unharness compiles the texts a project chooses, such as manifestos, skills, and 
 /plugin install manifesto@agents-of-anarchy
 ```
 
-The last line installs the texts, the plugin `manifesto`. Without the plugin, run `uvx unharness`.
+The last line installs the texts, the plugin `manifesto`. Without the plugin, run `uvx unharness`. It needs none of our texts: an element may be any file or skill of yours.
+
+## Coming from manifesto@llm-manifestos
+
+Until 4.16.0, the program and the texts were one plugin. Install the two plugins above, then run `claude plugin uninstall manifesto@llm-manifestos`. Your configs stay as they are, unless one names the skill `manifesto:manifesto-oath`, `manifesto:require-binding`, `manifesto:compile-commitments`, or `manifesto:compile-digest` as a source. Those four are `unharness:` now.
 
 ## Skills
 
