@@ -124,7 +124,7 @@ class CachedManifestoPlugin(unittest.TestCase):
         reminded = run_hook("drift-reminder.sh", HAPPY)
         self.assertEqual(reminded.stdout.strip(), f'Active bindings: first-principles: "{tagline_of("first-principles")}"')
 
-    def test_without_the_manifesto_plugin_an_element_reads_as_not_found_and_no_hook_fails(self):
+    def test_without_the_manifesto_plugin_an_element_names_that_plugin_and_no_hook_fails(self):
         config = HAPPY + SUBAGENTS.format(name="first-principles")
         with tempfile.TemporaryDirectory() as login:
             for script in BINDING_HOOKS:
@@ -132,7 +132,7 @@ class CachedManifestoPlugin(unittest.TestCase):
                     r = run_hook(script, config, stdin=json.dumps({"agent_type": "worker"}), CLAUDE_CONFIG_DIR=login)
                     self.assertEqual((r.returncode, r.stderr), (0, ""))
                     self.assertEqual(element_lines(injected_context(script, r.stdout)),
-                                     ["- `first-principles`: no file found; look for it by this name"])
+                                     ["- `first-principles`: no file found, since the plugin `manifesto` is not installed"])
             r = run_hook("drift-reminder.sh", config, CLAUDE_CONFIG_DIR=login)
             self.assertEqual((r.returncode, r.stdout.strip(), r.stderr), (0, "Active bindings: first-principles", ""))
 
@@ -173,6 +173,8 @@ class ElementLines(unittest.TestCase):
 
     def test_an_element_without_a_file_is_named_to_look_for_by_its_reference_and_else_by_its_name(self):
         with tempfile.TemporaryDirectory() as login:
+            for plugin in ("agent-conduct", "manifesto"):
+                os.makedirs(os.path.join(login, "plugins", "cache", "market", plugin, "5.0.0"))
             r = run_hook("session-start.sh",
                          "you:\n  - agent-conduct:write-well\n  - name: prose\n    purpose: every sentence\n    source: skill agent-conduct:write-well\n"
                          "  - name: mine\n    source: skill my-skill\n  - name: notes\n    source: file notes.md\n"
@@ -186,6 +188,19 @@ class ElementLines(unittest.TestCase):
             "- `notes.md`: no file found; look for it by this name",
             "- `no-such-manifesto`: no file found; look for it by this name",
         ])
+
+    def test_a_skill_of_a_plugin_that_the_cache_lacks_names_that_plugin(self):
+        with tempfile.TemporaryDirectory() as login:
+            r = run_hook("session-start.sh", "you:\n  - name: prose\n    source: skill agent-conduct:write-well\n", CLAUDE_CONFIG_DIR=login)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(element_lines(r.stdout),
+                         ["- `agent-conduct:write-well`: no file found, since the plugin `agent-conduct` is not installed"])
+
+    def test_an_element_missing_under_a_manifesto_dir_is_not_laid_to_a_plugin(self):
+        with tempfile.TemporaryDirectory() as login:
+            r = run_hook("session-start.sh", "manifesto_dir: reg\nyou:\n  - own\n", CLAUDE_CONFIG_DIR=login)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(element_lines(r.stdout), ["- `own`: no file found; look for it by this name"])
 
     def test_a_plugin_skill_is_the_file_of_its_highest_cached_version(self):
         with tempfile.TemporaryDirectory() as login:

@@ -9,7 +9,7 @@ from pathlib import Path
 PLUGIN_ROOT = Path(__file__).absolute().parents[1]
 sys.path.insert(0, str(PLUGIN_ROOT / "src"))
 from unharness.config import Element
-from unharness.resolve import FRONTMATTER, MANIFESTOS_FOLDER, locate, login_dir, manifesto_plugin_dir, read_text
+from unharness.resolve import FRONTMATTER, MANIFESTOS_FOLDER, locate, login_dir, manifesto_plugin_dir, read_text, uninstalled_plugin
 
 FRAMES = PLUGIN_ROOT / "hooks" / "templates" / "parts"
 UNMATCHED_FRAME_NAME = "frame-unmatched.txt"
@@ -21,6 +21,7 @@ OATH_WORDS_FOR_THE_MANIFESTO_FOLDER = (
 MANIFESTO_DIR_PLACEHOLDER = "${MANIFESTO_DIR}"
 ELEMENTS_PLACEHOLDER = "${ELEMENTS}"
 NO_FILE_FOUND = "no file found; look for it by this name"
+NO_FILE_SINCE_NO_PLUGIN = "no file found, since the plugin `{plugin}` is not installed"
 
 
 def binding_text(frame_name, elements, project, registry, login):
@@ -38,12 +39,14 @@ def text_without_elements(registry, login):
 
 
 def element_line(element, project, registry, login):
-    """Return the line that gives an element's name, its purpose, and the path of its file, or the reference or name to look for it by."""
+    """Return the line that gives an element's name, its purpose, and the path of its file, or why no file stands there under the reference or name shown."""
     path, _ = locate(element, project, registry, login)
     found = os.path.isfile(path)
     name = element.name if found else element.reference or element.name
     governs = f" governs {element.purpose}" if element.purpose else ""
-    return f"- `{name}`{governs}: {path if found else NO_FILE_FOUND}"
+    plugin = uninstalled_plugin(element, registry, login)
+    absence = NO_FILE_SINCE_NO_PLUGIN.format(plugin=plugin) if plugin else NO_FILE_FOUND
+    return f"- `{name}`{governs}: {path if found else absence}"
 
 
 def main(frame_name, project, manifesto_dir):

@@ -92,8 +92,8 @@ def _resolve_element(element: Element, directory: Path, registry: Path | None, l
     path, plugin_root = locate(element, directory, registry, login)
     place = f"element {element.name}"
     if not _is_file(path, place):
-        plugin = _login_plugin(element, registry)
-        if plugin and not plugin_root.is_dir():
+        plugin = uninstalled_plugin(element, registry, login)
+        if plugin:
             raise UnharnessError(
                 f"{place} did not resolve; the plugin {plugin} is not installed in {login}; "
                 f"run unharness {PLUGINS_VERB} for every plugin this project needs"
@@ -106,6 +106,12 @@ def _resolve_element(element: Element, directory: Path, registry: Path | None, l
         body.replace(PLUGIN_ROOT_PLACEHOLDER, str(plugin_root)) if plugin_root else body,
         _text_hash(body),
     )
+
+
+def uninstalled_plugin(element: Element, registry: Path | None, login: Path) -> str | None:
+    """Return the plugin the element takes its text from when the login's cache holds no version of it, else None."""
+    plugin = _login_plugin(element, registry)
+    return plugin if plugin and not _highest_version_dir(login, plugin).is_dir() else None
 
 
 def _login_plugin(element: Element, registry: Path | None) -> str | None:

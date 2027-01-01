@@ -232,7 +232,7 @@ Reads the config through `config.py --json` and injects a frame, which holds one
 |---------|------|
 | with a purpose | `` - `<name>` governs <purpose>: <absolute path> `` |
 | without a purpose | `` - `<name>`: <absolute path> `` |
-| whose file does not exist | the same line, ending in `no file found; look for it by this name` in place of the path; the name is the element's reference, such as `agent-conduct:write-well`, when it has one |
+| whose file does not exist | the same line, ending in `no file found; look for it by this name` in place of the path, or in ``no file found, since the plugin `<plugin>` is not installed`` when the cache holds no version of the plugin that should hold it; the name is the element's reference, such as `agent-conduct:write-well`, when it has one |
 
 The path is the file under [Source types](#source-types), and `locate` in `src/unharness/resolve.py` finds it for the hooks and for `unharness` alike. Without a `manifesto_dir`, both take a registry manifesto from the `manifesto` plugin at its highest cached version. A missing file stops no hook.
 
