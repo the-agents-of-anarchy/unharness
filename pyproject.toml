@@ -1,7 +1,7 @@
 [project]
 name = "unharness"
 version = "5.0.0"
-description = "Compile a manifesto stack into a session's system prompt and launch Claude Code with it."
+description = "Compile the texts a project chooses into a Claude Code session's system prompt, launch the session with the harness's own instructions switched off, and bind subagents to those texts."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
