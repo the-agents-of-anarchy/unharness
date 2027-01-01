@@ -19,12 +19,12 @@ Read the extracted source around each name that suggests injected text, such as 
 </read-the-report>
 
 <confirm-the-registry>
-Run `python3 -I .claude/skills/sweep-switches/confirm.py <X.Y.Z>` from the repo root for every version swept, whatever the report lists; never check a registry entry by hand.
+Run `python3 -I .claude/skills/sweep-switches/confirm.py <X.Y.Z>` from the repo root for every version swept, whatever the report lists, adding `--claude PROGRAM` when a wrapper of yours holds the login; never check a registry entry by hand.
 Read its one line for each entry, `confirmed`, `failed`, or `not run`; it exits 0 only when every entry is confirmed.
 Run an entry that reads `not run` again with `--only NAME`; never count it as failed.
 Before you call an entry failed, read what Claude Code shows without the switch, and correct the entry's row in `CHECKS` when the text was only reworded; never report a reworded text as a failed switch.
 Give every new registry entry a row in `CHECKS`; never add an entry without one, since it then reads `not run: no check`.
-Name in your report the eight session folders each whole run leaves under the login's `projects/`, whose records hold the owner's email; never commit or quote them.
+Name in your report the eight session folders each whole run leaves under the login's `projects/`, whose records hold the login's email; never commit or quote them.
 </confirm-the-registry>
 
 <capture-each-candidate>

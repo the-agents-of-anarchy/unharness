@@ -16,9 +16,7 @@ from pathlib import Path
 from typing import Any
 
 REGISTRY = Path(__file__).resolve().parents[3] / "src" / "unharness" / "switches.json"
-BINARIES = Path.home() / ".local" / "share" / "claude" / "versions"
 INSTALLED = Path.home() / ".local" / "bin" / "claude"
-ASK = Path("~/.local/bin/ask")  # `claude -p` of the installed version, on this place's login
 HOST_VARIABLES = ("HOME", "USER", "LOGNAME", "PATH", "SHELL", "TERM", "TMPDIR", "LANG", "HTTPS_PROXY", "NO_PROXY")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 RUNS_AT_ONCE = 4
@@ -242,15 +240,20 @@ def main() -> int:
     parser.add_argument("version", metavar="X.Y.Z")
     parser.add_argument("--only", metavar="NAME", help="check this one entry")
     parser.add_argument("--record", action="store_true", help="add the version to the verified list of each confirmed entry")
+    parser.add_argument(
+        "--claude", metavar="PROGRAM", type=Path, default=INSTALLED,
+        help="run this program in place of %(default)s, such as a wrapper of yours that holds the login",
+    )
     args = parser.parse_args()
-    if not VERSION.fullmatch(args.version) or INSTALLED.resolve() != BINARIES / args.version:
-        parser.error(f"{INSTALLED} is {INSTALLED.resolve().name}, not {args.version}")
-    if not ASK.is_file():
-        parser.error(f"{ASK} is not there")
+    if not args.claude.is_file():
+        parser.error(f"{args.claude} is not there")
+    told = VERSION.search(subprocess.run([args.claude, "--version"], capture_output=True, text=True).stdout)
+    if told is None or told[0] != args.version:
+        parser.error(f"{args.claude} is {told[0] if told else 'of no version that it tells'}, not {args.version}")
     host = {name: os.environ[name] for name in HOST_VARIABLES if name in os.environ}
     host |= {"DISABLE_AUTOUPDATER": "1"}
     execute = partial(run_until, time.monotonic() + WHOLE_CHECK_SECONDS, host)
-    return confirm_switches(args.version, ASK, REGISTRY, CHECKS, execute, args.record, args.only)
+    return confirm_switches(args.version, args.claude, REGISTRY, CHECKS, execute, args.record, args.only)
 
 
 if __name__ == "__main__":

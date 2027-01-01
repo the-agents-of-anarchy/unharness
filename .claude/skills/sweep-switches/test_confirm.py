@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 import uuid
@@ -209,6 +210,27 @@ class ConfirmTest(unittest.TestCase):
 
     def test_a_reply_without_the_report_asked_for_is_not_run(self):
         self.assertEqual(self.confirm_window("of 1m"), (1, "not run window: no report from /context\n"))
+
+
+class CommandLineTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.program = Path(temp.name) / "claude-of-mine"
+        self.program.write_text("#!/bin/sh\necho '1.2.3 (Claude Code)'\n")
+        self.program.chmod(0o755)
+
+    def run_script(self, version):
+        command = [sys.executable, "-I", confirm.__file__, version, "--claude", str(self.program), "--only", "NO_SUCH_SWITCH"]
+        return subprocess.run(command, capture_output=True, text=True)
+
+    def test_a_program_named_in_place_of_claude_is_asked_for_its_version(self):
+        self.assertEqual(self.run_script("1.2.3").stdout, "not run NO_SUCH_SWITCH: not in the registry\n")
+
+    def test_a_program_of_another_version_stops_the_check(self):
+        ended = self.run_script("1.2.4")
+        self.assertEqual((ended.returncode, ended.stderr.splitlines()[-1]),
+                         (2, f"confirm.py: error: {self.program} is 1.2.3, not 1.2.4"))
 
 
 if __name__ == "__main__":
