@@ -108,7 +108,6 @@ class Config:
     subagents: dict[str, Agent]
     directory: Path
     registry: Path | None
-    mapping_form: bool = False
 
 
 @dataclass(frozen=True)
@@ -167,7 +166,6 @@ def load(path: Path) -> Config:
         subagents={role: _agent(value, agent_path(role)) for role, value in roles.items()},
         directory=project,
         registry=(project / root["manifesto_dir"]).resolve() if root.get("manifesto_dir") else None,
-        mapping_form=any(isinstance(value, dict) for value in (you, *roles.values())),
     )
 
 

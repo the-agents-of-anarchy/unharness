@@ -31,19 +31,19 @@ def record_installed(login: Path, **versions: str) -> None:
     write(login / "plugins" / "installed_plugins.json", json.dumps({"version": 2, "plugins": plugins}))
 
 
-MANIFESTO_PLUGIN_VERSION = "4.0.1"
-MANIFESTO_PLUGIN_NOTE = "under unharness its subagent hook binds subagents unless launch --no-hooks"
+PLUGIN_VERSION = "5.0.0"
+UNHARNESS_PLUGIN_NOTE = "under unharness its subagent hook binds subagents unless launch --no-hooks"
 
 
 @pytest.fixture
 def host(tmp_path, monkeypatch) -> Path:
-    """A fake host: claude, uv, and uvx stubs alone on PATH, and a login recording the manifesto plugin."""
+    """A fake host: claude, uv, and uvx stubs alone on PATH, and a login recording the unharness and manifesto plugins."""
     bin_folder = tmp_path / "bin"
     install_stub(bin_folder, "claude", STUB_VERSION.format(version=TESTED_CLAUDE))
     install_stub(bin_folder, "uv", STUB_SILENT)
     install_stub(bin_folder, "uvx", STUB_SILENT)
     login = tmp_path / "login"
-    record_installed(login, manifesto=MANIFESTO_PLUGIN_VERSION)
+    record_installed(login, unharness=PLUGIN_VERSION, manifesto=PLUGIN_VERSION)
     monkeypatch.setenv("PATH", str(bin_folder))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(login))
     return tmp_path
@@ -59,13 +59,13 @@ def test_a_missing_config_fails_and_leaves_only_the_three_checks_that_need_no_co
 
     assert status == 1
     assert [line.split(":")[0] for line in lines] == [
-        "OK layout", "FAIL config", "OK claude", "OK switch registry", *(f"OK {name}" for name in SWITCH_NAMES), "OK uv", "OK manifesto plugin",
+        "OK layout", "FAIL config", "OK claude", "OK switch registry", *(f"OK {name}" for name in SWITCH_NAMES), "OK uv", "OK unharness plugin",
     ]
     assert lines[0] == f"OK layout: {host / 'project' / '.manifestos'}"
     assert lines[1].startswith(f"FAIL config: no config: tried {host / 'project' / '.manifestos/config.yaml'}")
     assert lines[2] == f"OK claude: {host / 'bin' / 'claude'} {TESTED_CLAUDE}"
     assert lines[-2] == f"OK uv: {host / 'bin' / 'uv'} {host / 'bin' / 'uvx'}"
-    assert lines[-1] == f"OK manifesto plugin: {MANIFESTO_PLUGIN_VERSION}; {MANIFESTO_PLUGIN_NOTE}"
+    assert lines[-1] == f"OK unharness plugin: {PLUGIN_VERSION}; {UNHARNESS_PLUGIN_NOTE}"
 
 
 @pytest.fixture
@@ -103,7 +103,7 @@ def test_an_old_layout_fails_one_line_per_move_and_leaves_out_the_config_checks(
         "FAIL layout: mv .manifestos.preamble.md .manifestos/preamble.md",
     ]
     assert [line.split(":")[0] for line in lines[3:]] == [
-        "OK claude", "OK switch registry", *(f"OK {name}" for name in SWITCH_NAMES), "OK uv", "OK manifesto plugin",
+        "OK claude", "OK switch registry", *(f"OK {name}" for name in SWITCH_NAMES), "OK uv", "OK unharness plugin",
     ]
 
 
@@ -143,30 +143,47 @@ def test_a_missing_uvx_fails(host, missing_config, capsys):
     assert status == 1
 
 
-def test_a_manifesto_plugin_absent_from_installed_plugins_fails(host, missing_config, capsys):
+def test_an_unharness_plugin_absent_from_installed_plugins_fails(host, missing_config, capsys):
     record_installed(host / "login", other="1.0.0")
 
     _, lines = doctor(capsys, *missing_config)
 
-    assert finding(lines, "manifesto plugin") == f"FAIL manifesto plugin: absent from {host / 'login' / 'plugins' / 'installed_plugins.json'}"
+    assert finding(lines, "unharness plugin") == f"FAIL unharness plugin: absent from {host / 'login' / 'plugins' / 'installed_plugins.json'}"
 
 
-def test_a_manifesto_plugin_below_4_0_1_fails_since_its_subagent_hook_stands_down_under_unharness(host, missing_config, capsys):
-    record_installed(host / "login", manifesto="4.0.0")
-
-    _, lines = doctor(capsys, *missing_config)
-
-    assert finding(lines, "manifesto plugin") == SUBAGENT_HOOK_FLOOR_FAIL
-
-
-def test_the_newest_recorded_manifesto_version_counts_when_several_scopes_record_one(host, missing_config, capsys):
+def test_the_newest_recorded_unharness_version_counts_when_several_scopes_record_one(host, missing_config, capsys):
     write(host / "login" / "plugins" / "installed_plugins.json", json.dumps({"plugins": {
-        "manifesto@marketplace": [{"version": "4.9.0"}, {"version": "4.10.0"}],
+        "unharness@marketplace": [{"version": "5.9.0"}, {"version": "5.10.0"}],
     }}))
 
     _, lines = doctor(capsys, *missing_config)
 
-    assert finding(lines, "manifesto plugin") == f"OK manifesto plugin: 4.10.0; {MANIFESTO_PLUGIN_NOTE}"
+    assert finding(lines, "unharness plugin") == f"OK unharness plugin: 5.10.0; {UNHARNESS_PLUGIN_NOTE}"
+
+
+def test_a_manifesto_plugin_that_still_has_hooks_fails_naming_what_to_uninstall(host, missing_config, capsys):
+    write(host / "login" / "plugins" / "installed_plugins.json", json.dumps({"plugins": {
+        "unharness@agents-of-anarchy": [{"version": PLUGIN_VERSION}],
+        "manifesto@agents-of-anarchy": [{"version": PLUGIN_VERSION}],
+        "manifesto@older-market": [{"version": "4.16.0"}, {"version": "4.2.0"}],
+    }}))
+
+    status, lines = doctor(capsys, *missing_config)
+
+    assert status == 1
+    assert lines[-2:] == [
+        f"OK unharness plugin: {PLUGIN_VERSION}; {UNHARNESS_PLUGIN_NOTE}",
+        "FAIL manifesto plugin: 4.16.0 still has hooks of its own, so each session binds twice; uninstall manifesto@older-market",
+    ]
+
+
+@pytest.mark.parametrize("installed", [{}, {"manifesto": "5.0.0"}, {"manifesto": "5.10.0"}], ids=["none", "first without hooks", "later"])
+def test_no_manifesto_plugin_line_appears_without_a_manifesto_plugin_that_has_hooks(host, missing_config, capsys, installed):
+    record_installed(host / "login", unharness=PLUGIN_VERSION, **installed)
+
+    _, lines = doctor(capsys, *missing_config)
+
+    assert lines[-1] == f"OK unharness plugin: {PLUGIN_VERSION}; {UNHARNESS_PLUGIN_NOTE}"
 
 
 CONFIG = "you:\n  - name: dry\n    purpose: one home\n  - name: write-well\n    source: skill agent-conduct:write-well\n"
@@ -177,9 +194,9 @@ SKILL_PLUGIN_VERSION = "1.10.0"
 def project(host) -> Path:
     """A project whose stack is the dry manifesto and the write-well skill, both in the host's plugin cache."""
     login = host / "login"
-    write(login / CACHE / "manifesto" / MANIFESTO_PLUGIN_VERSION / "manifestos" / "dry.md", "---\ntitle: Dry\n---\n\n# Dry\n\nOne home.\n")
+    write(login / CACHE / "manifesto" / PLUGIN_VERSION / "manifestos" / "dry.md", "---\ntitle: Dry\n---\n\n# Dry\n\nOne home.\n")
     write(login / CACHE / "agent-conduct" / SKILL_PLUGIN_VERSION / "skills" / "write-well" / "SKILL.md", "---\nname: write-well\n---\nWell.\n")
-    record_installed(login, manifesto=MANIFESTO_PLUGIN_VERSION, **{"agent-conduct": SKILL_PLUGIN_VERSION})
+    record_installed(login, unharness=PLUGIN_VERSION, manifesto=PLUGIN_VERSION, **{"agent-conduct": SKILL_PLUGIN_VERSION})
     return write(host / "project" / ".manifestos/config.yaml", CONFIG)
 
 
@@ -187,7 +204,7 @@ def test_each_element_reports_the_path_it_resolved_to(host, project, capsys):
     _, lines = doctor(capsys, "--config", str(project))
 
     login = host / "login"
-    assert finding(lines, "element dry") == f"OK element dry: {login / CACHE / 'manifesto' / MANIFESTO_PLUGIN_VERSION / 'manifestos' / 'dry.md'}"
+    assert finding(lines, "element dry") == f"OK element dry: {login / CACHE / 'manifesto' / PLUGIN_VERSION / 'manifestos' / 'dry.md'}"
     assert finding(lines, "element write-well") == (
         f"OK element write-well: {login / CACHE / 'agent-conduct' / SKILL_PLUGIN_VERSION / 'skills' / 'write-well' / 'SKILL.md'}"
     )
@@ -206,7 +223,7 @@ def test_an_element_that_does_not_resolve_fails_with_the_resolvers_message(host,
 
     status, lines = doctor(capsys, "--config", str(project))
 
-    expected = host / "login" / CACHE / "manifesto" / MANIFESTO_PLUGIN_VERSION / "manifestos" / "kiss.md"
+    expected = host / "login" / CACHE / "manifesto" / PLUGIN_VERSION / "manifestos" / "kiss.md"
     assert finding(lines, "element kiss") == f"FAIL element kiss: element kiss did not resolve; tried {expected}"
     assert status == 1
 
@@ -231,7 +248,7 @@ def test_a_plugin_skill_whose_cached_version_matches_the_installed_one_is_ok(pro
 
 
 def test_a_plugin_skill_whose_cached_version_differs_from_the_installed_one_warns(host, project, capsys):
-    record_installed(host / "login", manifesto=MANIFESTO_PLUGIN_VERSION, **{"agent-conduct": "1.9.0"})
+    record_installed(host / "login", unharness=PLUGIN_VERSION, manifesto=PLUGIN_VERSION, **{"agent-conduct": "1.9.0"})
 
     _, lines = doctor(capsys, "--config", str(project))
 
@@ -241,7 +258,7 @@ def test_a_plugin_skill_whose_cached_version_differs_from_the_installed_one_warn
 
 
 def test_a_plugin_skill_with_no_installed_record_warns(host, project, capsys):
-    record_installed(host / "login", manifesto=MANIFESTO_PLUGIN_VERSION)
+    record_installed(host / "login", unharness=PLUGIN_VERSION, manifesto=PLUGIN_VERSION)
 
     _, lines = doctor(capsys, "--config", str(project))
 
@@ -316,7 +333,7 @@ def test_an_absent_minified_file_warns_only_under_the_minified_flag_since_nothin
 
 def test_a_stale_session_file_reports_the_changed_element(host, project, capsys):
     write_session_files(project, host / "login", FULL_PAIR + MINIFIED_PAIR)
-    write(host / "login" / CACHE / "manifesto" / MANIFESTO_PLUGIN_VERSION / "manifestos" / "dry.md", "# Dry\n\nChanged.\n")
+    write(host / "login" / CACHE / "manifesto" / PLUGIN_VERSION / "manifestos" / "dry.md", "# Dry\n\nChanged.\n")
 
     _, lines = doctor(capsys, "--config", str(project))
 
@@ -505,7 +522,7 @@ def test_an_unresolvable_element_under_a_key_warns_with_the_resolvers_message(ho
 
     _, lines = doctor(capsys, "--config", str(project))
 
-    expected = host / "login" / CACHE / "manifesto" / MANIFESTO_PLUGIN_VERSION / "manifestos" / "kiss.md"
+    expected = host / "login" / CACHE / "manifesto" / PLUGIN_VERSION / "manifestos" / "kiss.md"
     assert finding(lines, "stack subagents.implementer") == f"WARN stack subagents.implementer: element kiss did not resolve; tried {expected}"
 
 
@@ -664,7 +681,7 @@ STEMS = ("dry", "kiss", "dry+kiss")
 
 
 def plugin_folder(host: Path) -> Path:
-    return host / "login" / CACHE / "manifesto" / MANIFESTO_PLUGIN_VERSION
+    return host / "login" / CACHE / "manifesto" / PLUGIN_VERSION
 
 
 def stamp(host: Path, project: Path, folder: Path, *stems: str) -> None:
@@ -702,7 +719,7 @@ def test_a_healthy_project_gives_one_ok_line_per_check_and_exits_0(healthy, caps
         "OK layout", "OK config", "OK element dry", "OK element kiss", "OK element write-well", "OK stack you", "OK skill agent-conduct:write-well",
         "OK digest dry", "OK digest kiss", "OK digest dry+kiss", "OK cover",
         *(f"OK {name}" for name in FULL_PAIR + MINIFIED_PAIR),
-        "OK preamble", "OK claude", "OK switch registry", *(f"OK {name}" for name in SWITCH_NAMES), "OK uv", "OK manifesto plugin",
+        "OK preamble", "OK claude", "OK switch registry", *(f"OK {name}" for name in SWITCH_NAMES), "OK uv", "OK unharness plugin",
         "OK prompt size",
     ]
 
@@ -1072,7 +1089,7 @@ def test_an_element_that_does_not_resolve_fails_the_you_stack_line_with_its_mess
 
     _, lines = doctor(capsys, "--config", str(project))
 
-    expected = host / "login" / CACHE / "manifesto" / MANIFESTO_PLUGIN_VERSION / "manifestos" / "kiss.md"
+    expected = host / "login" / CACHE / "manifesto" / PLUGIN_VERSION / "manifestos" / "kiss.md"
     assert finding(lines, "stack you") == f"FAIL stack you: element kiss did not resolve; tried {expected}"
 
 
@@ -1082,7 +1099,7 @@ def test_an_element_that_does_not_resolve_leaves_out_the_checks_that_need_the_st
     _, lines = doctor(capsys, "--config", str(project))
 
     names = [line.split(": ")[0].split(" ", 1)[1] for line in lines]
-    assert names == ["layout", "config", "element dry", "element write-well", "element kiss", "stack you", "skill agent-conduct:write-well", "preamble", "claude", "switch registry", *SWITCH_NAMES, "uv", "manifesto plugin"]
+    assert names == ["layout", "config", "element dry", "element write-well", "element kiss", "stack you", "skill agent-conduct:write-well", "preamble", "claude", "switch registry", *SWITCH_NAMES, "uv", "unharness plugin"]
 
 
 @needs_digests
@@ -1153,9 +1170,9 @@ MALFORMED_RECORDS = [
     "[]",
     '{"plugins": null}',
     '{"plugins": []}',
-    '{"plugins": {"manifesto@marketplace": null}}',
-    '{"plugins": {"manifesto@marketplace": [3]}}',
-    '{"plugins": {"manifesto@marketplace": [{"scope": "user"}]}}',
+    '{"plugins": {"unharness@marketplace": null}}',
+    '{"plugins": {"unharness@marketplace": [3]}}',
+    '{"plugins": {"unharness@marketplace": [{"scope": "user"}]}}',
 ]
 
 
@@ -1166,18 +1183,18 @@ def test_a_malformed_installed_plugins_file_counts_as_no_record_instead_of_crash
     status, lines = doctor(capsys, *missing_config)
 
     assert status == 1
-    assert finding(lines, "manifesto plugin") == f"FAIL manifesto plugin: absent from {host / 'login' / 'plugins' / 'installed_plugins.json'}"
+    assert finding(lines, "unharness plugin") == f"FAIL unharness plugin: absent from {host / 'login' / 'plugins' / 'installed_plugins.json'}"
 
 
 def test_an_unusable_record_of_one_plugin_leaves_the_records_of_the_others_standing(host, missing_config, capsys):
     write(host / "login" / "plugins" / "installed_plugins.json", json.dumps({"plugins": {
-        "manifesto@marketplace": [{"version": MANIFESTO_PLUGIN_VERSION}],
+        "unharness@marketplace": [{"version": PLUGIN_VERSION}],
         "other@marketplace": [{"scope": "user"}, 3],
     }}))
 
     _, lines = doctor(capsys, *missing_config)
 
-    assert finding(lines, "manifesto plugin") == f"OK manifesto plugin: {MANIFESTO_PLUGIN_VERSION}; {MANIFESTO_PLUGIN_NOTE}"
+    assert finding(lines, "unharness plugin") == f"OK unharness plugin: {PLUGIN_VERSION}; {UNHARNESS_PLUGIN_NOTE}"
 
 
 def test_a_uvx_without_uv_prints_the_one_path_found(host, missing_config, capsys):
@@ -1415,29 +1432,7 @@ def test_block_lines_stay_when_an_element_fails(blocks_project, capsys):
     assert finding(lines, "you.blocks.tone") == TONE_LINE
 
 
-MAPPING_KEY_CONFIG = CONFIG + "subagents:\n  implementer:\n    stack:\n      - name: dry\n"
-BROKEN_MAPPING_CONFIG = "you:\n  stack:\n    - name: dry\n  blocks:\n    harness: Mine.\n"
-MAPPING_FLOOR_FAIL = "FAIL manifesto plugin: 4.1.0 is below 4.2.0, the first version whose hooks read an agent written as a mapping"
-SUBAGENT_HOOK_FLOOR_FAIL = "FAIL manifesto plugin: 4.0.0 is below 4.0.1, the first version whose subagent hook binds under unharness"
 TONE_LINE = "OK you.blocks.tone: one line"
-
-
-@pytest.mark.parametrize("config, version, line", [
-    (MAPPING_KEY_CONFIG, "4.1.0", MAPPING_FLOOR_FAIL),
-    (MAPPING_KEY_CONFIG, "4.2.0", f"OK manifesto plugin: 4.2.0; {MANIFESTO_PLUGIN_NOTE}"),
-    (CONFIG, "4.1.0", f"OK manifesto plugin: 4.1.0; {MANIFESTO_PLUGIN_NOTE}"),
-    (CONFIG, "4.0.0", SUBAGENT_HOOK_FLOOR_FAIL),
-    (BROKEN_MAPPING_CONFIG, "4.1.0", f"OK manifesto plugin: 4.1.0; {MANIFESTO_PLUGIN_NOTE}"),
-])
-def test_the_plugin_floor_is_4_2_0_for_a_loaded_config_with_a_mapping_agent_and_4_0_1_otherwise(host, project, capsys, config, version, line):
-    write(project, config)
-    record_installed(host / "login", manifesto=version, **{"agent-conduct": SKILL_PLUGIN_VERSION})
-
-    _, lines = doctor(capsys, "--config", str(project))
-
-    assert finding(lines, "manifesto plugin") == line
-
-
 ONE_LINE_BLOCK = "  blocks:\n    tone: Be brief.\n"
 UNLOADABLE_BLOCKS = "    gone:\n      file: gone.md\n    hollow:\n      file: hollow.md\n"
 SUBAGENT_BLOCK = "subagents:\n  other:\n    stack:\n      - name: dry\n    blocks:\n      tone: Be brief.\n"

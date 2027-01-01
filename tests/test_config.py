@@ -398,16 +398,16 @@ SPEC_EXAMPLE = (
 SPEC_EXAMPLE_BLOCKS = [Block("tone", "Answer in plain words.", None), Block("reading", None, ".manifestos/blocks/reading.md")]
 
 
-@pytest.mark.parametrize("text, you, subagents, mapping_form", [
-    ("- dry\n", Agent([DRY], []), {}, False),
-    ("you:\n  - dry\n", Agent([DRY], []), {}, False),
-    ("you:\nsubagents:\n  other:\n", Agent([], []), {"other": Agent([], [])}, False),
-    ("you:\n  stack:\n    - dry\n", Agent([DRY], []), {}, True),
-    ("you:\n  - dry\nsubagents:\n  other:\n    stack:\n      - dry\n", Agent([DRY], []), {"other": Agent([DRY], [])}, True),
-    (SPEC_EXAMPLE, Agent([DRY], SPEC_EXAMPLE_BLOCKS), {}, True),
+@pytest.mark.parametrize("text, you, subagents", [
+    ("- dry\n", Agent([DRY], []), {}),
+    ("you:\n  - dry\n", Agent([DRY], []), {}),
+    ("you:\nsubagents:\n  other:\n", Agent([], []), {"other": Agent([], [])}),
+    ("you:\n  stack:\n    - dry\n", Agent([DRY], []), {}),
+    ("you:\n  - dry\nsubagents:\n  other:\n    stack:\n      - dry\n", Agent([DRY], []), {"other": Agent([DRY], [])}),
+    (SPEC_EXAMPLE, Agent([DRY], SPEC_EXAMPLE_BLOCKS), {}),
 ])
-def test_each_agent_form_loads_to_its_agent_and_mapping_form_follows_the_form(tmp_path, text, you, subagents, mapping_form):
-    assert load(write_config(tmp_path, text)) == Config(you, subagents, tmp_path, None, mapping_form)
+def test_each_agent_form_loads_to_its_agent(tmp_path, text, you, subagents):
+    assert load(write_config(tmp_path, text)) == Config(you, subagents, tmp_path, None)
 
 
 AGENT_SHAPE_ERRORS = [

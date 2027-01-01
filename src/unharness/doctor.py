@@ -56,6 +56,7 @@ from unharness.digests import (
 )
 from unharness.resolve import (
     MANIFESTO_PLUGIN,
+    UNHARNESS_PLUGIN,
     Document,
     locate,
     locate_block,
@@ -70,6 +71,7 @@ from unharness.switches import Switch, choose_version, newest_version, parse_ver
 
 SUBAGENT_HOOK_NOTE = "under unharness its subagent hook binds subagents unless launch --no-hooks"
 INSTALLED_PLUGINS_FILE = Path("plugins") / "installed_plugins.json"
+FIRST_MANIFESTO_VERSION_WITHOUT_HOOKS = "5.0.0"
 VERSION_FLAG = "--version"
 VERSION_TIMEOUT_SECONDS = 10
 CLAUDE_BINARY = "claude"
@@ -103,18 +105,6 @@ class Finding:
 
 
 @dataclass(frozen=True)
-class PluginFloor:
-    """The lowest manifesto plugin version a project can bind under, with the reason the version is the floor."""
-
-    version: str
-    reason: str
-
-
-SUBAGENT_HOOK_FLOOR = PluginFloor("4.0.1", "the first version whose subagent hook binds under unharness")
-MAPPING_AGENT_FLOOR = PluginFloor("4.2.0", "the first version whose hooks read an agent written as a mapping")
-
-
-@dataclass(frozen=True)
 class Modes:
     digests: bool
     stack_digests: bool
@@ -138,11 +128,11 @@ def doctor(
     ]
     layout = _layout_findings(project_folder(config_path))
     if has_failed(layout):
-        return [*layout, *host, _manifesto_plugin_finding(login, _plugin_floor(None))]
+        return [*layout, *host, *_plugin_findings(login)]
     try:
         config = load(config_path)
     except UnharnessError as error:
-        return [*layout, Finding(Status.FAIL, "config", str(error)), *host, _manifesto_plugin_finding(login, _plugin_floor(None))]
+        return [*layout, Finding(Status.FAIL, "config", str(error)), *host, *_plugin_findings(login)]
     plugin = manifesto_plugin_dir(config.registry, login)
     match = None if modes.agent is None else subagent_match(modes.agent, list(config.subagents))
     matched = None if match is None else match.key
@@ -181,7 +171,7 @@ def doctor(
         *_subagent_block_findings(config, matched),
         _preamble_finding(config.directory),
         *host,
-        _manifesto_plugin_finding(login, _plugin_floor(config)),
+        *_plugin_findings(login),
         *size,
     ]
 
@@ -472,25 +462,41 @@ def _uv_finding(environ: Mapping[str, str]) -> Finding:
     return Finding(Status.OK, UV_BINARY, " ".join(str(path) for path in (uv, uvx) if path))
 
 
-def _plugin_floor(config: Config | None) -> PluginFloor:
-    """Return the manifesto plugin floor: 4.2.0 for a loaded config with an agent written as a mapping, else 4.0.1."""
-    return MAPPING_AGENT_FLOOR if config is not None and config.mapping_form else SUBAGENT_HOOK_FLOOR
+def _plugin_findings(login: Path) -> list[Finding]:
+    """Report the installed unharness plugin, then any installed manifesto plugin that still has hooks of its own."""
+    return [_unharness_plugin_finding(login), *_hooked_manifesto_findings(login)]
 
 
-def _manifesto_plugin_finding(login: Path, floor: PluginFloor) -> Finding:
-    """Check that the installed manifesto plugin reaches the floor, naming the floor's reason when it falls below."""
-    name = "manifesto plugin"
-    versions = _installed_versions(login, MANIFESTO_PLUGIN)
+def _unharness_plugin_finding(login: Path) -> Finding:
+    """Report the newest installed version of the unharness plugin, a FAIL when none is installed."""
+    name = "unharness plugin"
+    versions = _installed_versions(login, UNHARNESS_PLUGIN)
     if not versions:
         return Finding(Status.FAIL, name, f"absent from {login / INSTALLED_PLUGINS_FILE}")
-    newest = max(versions, key=version_key)
-    if version_key(newest) < version_key(floor.version):
-        return Finding(Status.FAIL, name, f"{newest} is below {floor.version}, {floor.reason}")
-    return Finding(Status.OK, name, f"{newest}; {SUBAGENT_HOOK_NOTE}")
+    return Finding(Status.OK, name, f"{max(versions, key=version_key)}; {SUBAGENT_HOOK_NOTE}")
+
+
+def _hooked_manifesto_findings(login: Path) -> list[Finding]:
+    """Report the newest installed manifesto plugin that still has hooks of its own, none when no installed one has them."""
+    hooked = [
+        (version_key(version), version, key)
+        for key, version in _installed_records(login, MANIFESTO_PLUGIN)
+        if version_key(version) < version_key(FIRST_MANIFESTO_VERSION_WITHOUT_HOOKS)
+    ]
+    if not hooked:
+        return []
+    _, version, key = max(hooked)
+    detail = f"{version} still has hooks of its own, so each session binds twice; uninstall {key}"
+    return [Finding(Status.FAIL, "manifesto plugin", detail)]
 
 
 def _installed_versions(login: Path, plugin: str) -> list[str]:
     """Return the versions of the plugin recorded in the login's installed_plugins.json, none when it records none."""
+    return [version for _, version in _installed_records(login, plugin)]
+
+
+def _installed_records(login: Path, plugin: str) -> list[tuple[str, str]]:
+    """Return the name@marketplace and version of each record of the plugin in the login's installed_plugins.json."""
     path = login / INSTALLED_PLUGINS_FILE
     try:
         records = json.loads(path.read_text(encoding=TEXT_ENCODING))["plugins"]
@@ -499,7 +505,7 @@ def _installed_versions(login: Path, plugin: str) -> list[str]:
     if not isinstance(records, dict):
         return []
     return [
-        entry["version"]
+        (key, entry["version"])
         for key, entries in records.items()
         if key.partition(MARKETPLACE_SEPARATOR)[0] == plugin and isinstance(entries, list)
         for entry in entries
