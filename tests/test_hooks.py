@@ -10,8 +10,9 @@ import unittest
 
 PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOOKS = os.path.join(PLUGIN_ROOT, "hooks")
-sys.path.insert(0, os.path.join(PLUGIN_ROOT, "unharness", "src", "unharness"))
-from config import subagent_key
+SOURCE = os.path.join(PLUGIN_ROOT, "src")
+sys.path.insert(0, SOURCE)
+from unharness.config import subagent_key
 
 FIRST_PRINCIPLES = os.path.join(PLUGIN_ROOT, "manifestos", "first-principles.md")
 
@@ -455,9 +456,9 @@ class BrokenCascadeImport(unittest.TestCase):
     def test_a_cascade_import_that_fails_unbinds_the_subagent_with_the_import_error(self):
         with tempfile.TemporaryDirectory() as root:
             shutil.copytree(HOOKS, os.path.join(root, "hooks"))
-            package = os.path.join(root, "unharness", "src", "unharness")
+            package = os.path.join(root, "src", "unharness")
             os.makedirs(package)
-            with open(os.path.join(PLUGIN_ROOT, "unharness", "src", "unharness", "config.py")) as f:
+            with open(os.path.join(SOURCE, "unharness", "config.py")) as f:
                 source = f.read()
             with open(os.path.join(package, "config.py"), "w") as f:
                 f.write(source.replace("def subagent_key(", "def renamed_key("))

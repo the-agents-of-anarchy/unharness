@@ -1,4 +1,4 @@
-"""Tests for plugin/bin/unharness, run on a PATH whose uv is a stand-in that knows Pythons and nothing else: no build, no cache, no network."""
+"""Tests for bin/unharness, run on a PATH whose uv is a stand-in that knows Pythons and nothing else: no build, no cache, no network."""
 
 import json
 import os
@@ -7,9 +7,9 @@ import sys
 import tempfile
 import unittest
 
-PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAUNCHER = os.path.join(PLUGIN_ROOT, "bin", "unharness")
-GIT_SOURCE = "git+https://example.com/repo@v1#subdirectory=plugin/unharness"
+GIT_SOURCE = "git+https://example.com/repo@v1"
 UV = f"""#!/bin/sh
 echo "$*" >> "$CALLS"
 case "$1 $2" in

@@ -2,7 +2,7 @@
 
 DEFAULT_MANIFESTO_DIR="${CLAUDE_PLUGIN_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}"
 
-CONFIG_MODULE="$SCRIPT_DIR/../unharness/src/unharness/config.py"
+CONFIG_MODULE="$SCRIPT_DIR/../src/unharness/config.py"
 MISSING_CONFIG_STATUS=2
 
 unharness_stands_down() {

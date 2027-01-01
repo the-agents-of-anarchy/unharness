@@ -5,7 +5,7 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "unharness", "src", "unharness"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "unharness"))
 from config import MANIFESTO_SOURCE, TEXT_ENCODING, UnharnessError, parse_yaml
 
 FRONTMATTER_FENCE = "---"

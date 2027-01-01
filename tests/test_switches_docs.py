@@ -1,8 +1,8 @@
 import pytest
-from helpers import PACKAGE_README, PLUGIN_FOLDER, PLUGIN_README
+from helpers import README, REPOSITORY
 from unharness.switches import newest_version, shipped_switches, strip_table
 
-SCHEMA = PLUGIN_FOLDER / "SCHEMA.md"
+SCHEMA = REPOSITORY / "SCHEMA.md"
 OPENING_MARKER = "<!-- switches -->"
 CLOSING_MARKER = "<!-- /switches -->"
 TABLE_POINTER = "strip table in the Unharness section of"
@@ -16,44 +16,41 @@ def between_markers(text: str) -> tuple[str, str]:
 
 
 def test_the_readme_table_between_the_markers_equals_the_output_of_the_switches_verb():
-    table, _ = between_markers(PLUGIN_README.read_text())
+    table, _ = between_markers(README.read_text())
 
     assert table == strip_table(shipped_switches())
 
 
 def test_the_sentence_above_the_markers_names_the_system_prompt_flag():
-    above = PLUGIN_README.read_text().split(OPENING_MARKER)[0].rstrip().splitlines()[-1]
+    above = README.read_text().split(OPENING_MARKER)[0].rstrip().splitlines()[-1]
 
     assert "`--system-prompt-file`" in above
 
 
 def test_the_paragraph_below_the_markers_names_no_switch_and_defines_the_table_words():
-    _, after = between_markers(PLUGIN_README.read_text())
+    _, after = between_markers(README.read_text())
     paragraph = after.lstrip().split("\n\n")[0]
 
     assert not [switch.name for switch in shipped_switches() if switch.name in paragraph]
     assert all(word in paragraph for word in ("stripped", "set", "undocumented", "a release may drop"))
 
 
-@pytest.mark.parametrize("document", [PACKAGE_README, SCHEMA])
-def test_the_package_readme_and_the_schema_point_at_the_table_and_name_no_variable(document):
-    text = document.read_text()
+def test_the_schema_points_at_the_table_and_names_no_variable():
+    text = SCHEMA.read_text()
 
     assert TABLE_POINTER in text
     assert not [switch.name for switch in shipped_switches() if switch.name.startswith("CLAUDE_CODE_") and switch.name in text]
 
 
-@pytest.mark.parametrize("document", [PLUGIN_README, PACKAGE_README])
 @pytest.mark.parametrize("verb", ["launch", "doctor"])
-def test_each_readme_lists_claude_version_in_the_synopsis_of_launch_and_doctor(document, verb):
-    synopsis = next(line for line in document.read_text().splitlines() if line.startswith(f"- `unharness {verb} "))
+def test_the_readme_lists_claude_version_in_the_synopsis_of_launch_and_doctor(verb):
+    synopsis = next(line for line in README.read_text().splitlines() if line.startswith(f"- `unharness {verb} "))
 
     assert "[--claude-version X.Y.Z]" in synopsis
 
 
-@pytest.mark.parametrize("document", [PLUGIN_README, PACKAGE_README])
-def test_each_readme_states_how_launch_picks_the_version_and_what_it_falls_back_to(document):
-    text = " ".join(document.read_text().split())
+def test_the_readme_states_how_launch_picks_the_version_and_what_it_falls_back_to():
+    text = " ".join(README.read_text().split())
 
     for statement in (
         "ARGS... --version", "`$SHELL -ic`", "nearest registry version below", "oldest registry version", "newest registry version",
@@ -62,8 +59,8 @@ def test_each_readme_states_how_launch_picks_the_version_and_what_it_falls_back_
         assert statement in text, statement
 
 
-def test_the_plugin_readme_describes_the_switch_lines_of_doctor():
-    text = " ".join(PLUGIN_README.read_text().split())
+def test_the_readme_describes_the_switch_lines_of_doctor():
+    text = " ".join(README.read_text().split())
 
     for statement in ("`switch registry`", "`switch <kind> <name>`", "never FAIL", "`--claude-version X.Y.Z` replaces the detected version"):
         assert statement in text, statement
@@ -91,25 +88,24 @@ COMPACTION_PARAGRAPH = (
 )
 
 
-@pytest.mark.parametrize("document", [PLUGIN_README, PACKAGE_README])
-def test_each_readme_lists_autocompact_in_the_synopsis_of_launch(document):
-    synopsis = next(line for line in document.read_text().splitlines() if line.startswith("- `unharness launch "))
+def test_the_readme_lists_autocompact_in_the_synopsis_of_launch():
+    synopsis = next(line for line in README.read_text().splitlines() if line.startswith("- `unharness launch "))
 
     assert "[--no-hooks] [--autocompact SIZE] [--claude-version X.Y.Z]" in synopsis
 
 
 def test_the_compaction_paragraph_follows_the_version_paragraph():
-    paragraphs = PLUGIN_README.read_text().split("\n\n")
+    paragraphs = README.read_text().split("\n\n")
     version = next(index for index, paragraph in enumerate(paragraphs) if paragraph.startswith("**Version.**"))
 
     assert paragraphs[version + 1] == COMPACTION_PARAGRAPH
 
 
 def test_the_paragraph_below_the_markers_says_what_passes_means():
-    _, after = between_markers(PLUGIN_README.read_text())
+    _, after = between_markers(README.read_text())
 
     assert "`passes` gives the value a valued option sends in place of the default." in after.lstrip().split("\n\n")[0]
 
 
 def test_the_doctor_excerpt_counts_the_shipped_switches():
-    assert f"OK switch registry: newest {newest_version(shipped_switches())}; {len(shipped_switches())} switches" in PLUGIN_README.read_text()
+    assert f"OK switch registry: newest {newest_version(shipped_switches())}; {len(shipped_switches())} switches" in README.read_text()

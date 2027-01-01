@@ -6,7 +6,7 @@ description: "Sweep one Claude Code version for new or changed switches, the env
 <run-the-sweep>
 Run `python3 -I .claude/skills/sweep-switches/sweep.py <X.Y.Z>` from the repo root, adding `--docs DIR` when the docs are local and `--tarball PATH` when the package is local.
 Never run it from another folder.
-The script writes `.claude/switch-sweeps/<X.Y.Z>.json`, prints a markdown report, and never edits `plugin/unharness/src/unharness/switches.json`.
+The script writes `.claude/switch-sweeps/<X.Y.Z>.json`, prints a markdown report, and never edits `src/unharness/switches.json`.
 Never edit the registry from the sweep alone.
 </run-the-sweep>
 

@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 PLUGIN_ROOT = Path(__file__).absolute().parents[1]
-sys.path.insert(0, str(PLUGIN_ROOT / "unharness" / "src"))
+sys.path.insert(0, str(PLUGIN_ROOT / "src"))
 from unharness.config import Element
 from unharness.resolve import FRONTMATTER, PLUGIN_ROOT_PLACEHOLDER, locate, login_dir, read_text
 

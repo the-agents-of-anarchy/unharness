@@ -15,7 +15,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-REGISTRY = Path(__file__).resolve().parents[3] / "plugin" / "unharness" / "src" / "unharness" / "switches.json"
+REGISTRY = Path(__file__).resolve().parents[3] / "src" / "unharness" / "switches.json"
 BINARIES = Path.home() / ".local" / "share" / "claude" / "versions"
 INSTALLED = Path.home() / ".local" / "bin" / "claude"
 ASK = Path("~/.local/bin/ask")  # `claude -p` of the installed version, on this place's login

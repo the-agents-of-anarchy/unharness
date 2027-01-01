@@ -20,7 +20,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 SWEEPS = REPO / ".claude" / "switch-sweeps"
-REGISTRY = REPO / "plugin" / "unharness" / "src" / "unharness" / "switches.json"
+REGISTRY = REPO / "src" / "unharness" / "switches.json"
 NPM = "https://registry.npmjs.org"
 PACKAGE = "@anthropic-ai/claude-code"
 DOC_PAGES = {
