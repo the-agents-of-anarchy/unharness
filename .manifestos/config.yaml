@@ -1,0 +1,28 @@
+subagents:
+  implementer:
+    - kiss
+    - only-what-it-needs
+    - self-documenting-code
+    - zen-of-python
+    - dry
+    - yagni
+    - lines-spent
+
+  code-quality-reviewer:
+    - kiss
+    - only-what-it-needs
+    - self-documenting-code
+    - zen-of-python
+    - dry
+    - lines-spent
+
+  spec-reviewer:
+    - first-principles
+    - yagni
+    - cargo-cult-science
+
+  other:
+    - name: write-well
+      purpose: every sentence of prose the agent writes
+      source: skill agent-conduct:write-well
+    - first-principles
