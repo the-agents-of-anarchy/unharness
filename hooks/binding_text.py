@@ -9,7 +9,7 @@ from pathlib import Path
 PLUGIN_ROOT = Path(__file__).absolute().parents[1]
 sys.path.insert(0, str(PLUGIN_ROOT / "src"))
 from unharness.config import Element
-from unharness.resolve import FRONTMATTER, locate, login_dir, manifesto_plugin_dir, read_text
+from unharness.resolve import FRONTMATTER, MANIFESTOS_FOLDER, locate, login_dir, manifesto_plugin_dir, read_text
 
 FRAMES = PLUGIN_ROOT / "hooks" / "templates" / "parts"
 UNMATCHED_FRAME_NAME = "frame-unmatched.txt"
@@ -26,7 +26,7 @@ NO_FILE_FOUND = "no file found; look for it by this name"
 def binding_text(frame_name, elements, project, registry, login):
     """Return the frame with a line for each element in it and the oath after it, both naming the manifesto folder."""
     text = read_text(FRAMES / frame_name) + FRONTMATTER.sub("", read_text(OATH))
-    folder = manifesto_plugin_dir(registry, login) / "manifestos"
+    folder = manifesto_plugin_dir(registry, login) / MANIFESTOS_FOLDER
     lines = [element_line(element, project, registry, login) for element in elements]
     return text.replace(OATH_WORDS_FOR_THE_MANIFESTO_FOLDER, f"`{folder}/`").replace(ELEMENTS_PLACEHOLDER, "\n".join(lines))
 

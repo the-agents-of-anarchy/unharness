@@ -15,6 +15,7 @@ PLUGIN_ROOT_PLACEHOLDER = "${CLAUDE_PLUGIN_ROOT}"
 FRONTMATTER = re.compile(r"\A---\n(?=[A-Za-z_][\w-]*:).*?\n---\n", re.S)
 LOGIN_VARIABLE = "CLAUDE_CONFIG_DIR"
 MANIFESTO_PLUGIN = "manifesto"
+MANIFESTOS_FOLDER = "manifestos"
 UNHARNESS_PLUGIN = "unharness"
 PLUGIN_SKILL_SEPARATOR = ":"
 PLUGINS_VERB = "plugins"
@@ -171,7 +172,7 @@ def _place_in_plugin(element: Element) -> tuple[str, Path] | None:
     """Return the plugin that holds the element and the file's place in it, None for a user skill or a file."""
     slug = manifesto_slug(element)
     if slug is not None:
-        return MANIFESTO_PLUGIN, Path("manifestos") / f"{slug}.md"
+        return MANIFESTO_PLUGIN, Path(MANIFESTOS_FOLDER) / f"{slug}.md"
     plugin = skill_plugin(element)
     if plugin is None:
         return None

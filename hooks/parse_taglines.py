@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 from unharness.config import MANIFESTO_SOURCE, TEXT_ENCODING, UnharnessError, parse_yaml
-from unharness.resolve import login_dir, manifesto_plugin_dir
+from unharness.resolve import MANIFESTOS_FOLDER, login_dir, manifesto_plugin_dir
 
 FRONTMATTER_FENCE = "---"
 
@@ -32,7 +32,7 @@ def binding(element, manifesto_dir):
     name = element["name"]
     if element["source_type"] not in (None, MANIFESTO_SOURCE):
         return name
-    path = os.path.join(manifesto_dir, "manifestos", (element["reference"] or name) + ".md")
+    path = os.path.join(manifesto_dir, MANIFESTOS_FOLDER, (element["reference"] or name) + ".md")
     try:
         tagline = tagline_of(path)
     except UnharnessError as error:
