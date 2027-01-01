@@ -1,16 +1,16 @@
 {
-  "name": "manifesto",
-  "version": "4.16.0",
-  "description": "Manifestos on building and writing, and the tools that bind a session to them or to any text you choose.",
+  "name": "unharness",
+  "version": "5.0.0",
+  "description": "Compile the texts a project chooses into a Claude Code session's system prompt, launch the session with the harness's own instructions switched off, and bind subagents to those texts.",
   "author": {
-    "name": "ryzhakar"
+    "name": "the-agents-of-anarchy"
   },
-  "repository": "https://github.com/ryzhakar/llm-manifestos",
+  "repository": "https://github.com/the-agents-of-anarchy/unharness",
   "license": "MIT",
   "keywords": [
-    "manifesto",
+    "unharness",
+    "system-prompt",
     "behavioral-binding",
-    "identity",
-    "writing"
+    "hooks"
   ]
 }
