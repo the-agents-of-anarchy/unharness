@@ -71,6 +71,7 @@ from unharness.switches import Switch, choose_version, newest_version, parse_ver
 
 SUBAGENT_HOOK_NOTE = "under unharness its subagent hook binds subagents unless launch --no-hooks"
 INSTALLED_PLUGINS_FILE = Path("plugins") / "installed_plugins.json"
+SETTINGS_FILE = Path("settings.json")
 FIRST_MANIFESTO_VERSION_WITHOUT_HOOKS = "5.0.0"
 VERSION_FLAG = "--version"
 VERSION_TIMEOUT_SECONDS = 10
@@ -463,31 +464,37 @@ def _uv_finding(environ: Mapping[str, str]) -> Finding:
 
 
 def _plugin_findings(login: Path) -> list[Finding]:
-    """Report the installed unharness plugin, then any installed manifesto plugin that still has hooks of its own."""
-    return [_unharness_plugin_finding(login), *_hooked_manifesto_findings(login)]
-
-
-def _unharness_plugin_finding(login: Path) -> Finding:
-    """Report the newest installed version of the unharness plugin, a FAIL when none is installed."""
+    """Report whose hooks bind: the unharness plugin's, an older manifesto plugin's in its place, both, or neither."""
     name = "unharness plugin"
-    versions = _installed_versions(login, UNHARNESS_PLUGIN)
-    if not versions:
-        return Finding(Status.FAIL, name, f"absent from {login / INSTALLED_PLUGINS_FILE}")
-    return Finding(Status.OK, name, f"{max(versions, key=version_key)}; {SUBAGENT_HOOK_NOTE}")
+    versions = [version for _, version in _switched_on_records(login, UNHARNESS_PLUGIN)]
+    hooked = _newest_hooked_manifesto(login)
+    if versions:
+        current = Finding(Status.OK, name, f"{max(versions, key=version_key)}; {SUBAGENT_HOOK_NOTE}")
+        if hooked is None:
+            return [current]
+        key, version = hooked
+        detail = f"{version} still has hooks of its own, so each session binds twice; disable or uninstall {key}"
+        return [current, Finding(Status.WARN, "manifesto plugin", detail)]
+    if hooked is None:
+        return [Finding(Status.FAIL, name, f"absent from {login / INSTALLED_PLUGINS_FILE}, or switched off in {SETTINGS_FILE}")]
+    key, version = hooked
+    return [Finding(Status.WARN, name, f"absent; the hooks of {key} {version} bind in its place")]
 
 
-def _hooked_manifesto_findings(login: Path) -> list[Finding]:
-    """Report the newest installed manifesto plugin that still has hooks of its own, none when no installed one has them."""
+def _newest_hooked_manifesto(login: Path) -> tuple[str, str] | None:
+    """Return the name@marketplace and version of the newest switched-on manifesto plugin that has hooks, None when none has."""
     hooked = [
-        (version_key(version), version, key)
-        for key, version in _installed_records(login, MANIFESTO_PLUGIN)
+        (key, version)
+        for key, version in _switched_on_records(login, MANIFESTO_PLUGIN)
         if version_key(version) < version_key(FIRST_MANIFESTO_VERSION_WITHOUT_HOOKS)
     ]
-    if not hooked:
-        return []
-    _, version, key = max(hooked)
-    detail = f"{version} still has hooks of its own, so each session binds twice; uninstall {key}"
-    return [Finding(Status.FAIL, "manifesto plugin", detail)]
+    return max(hooked, key=lambda record: version_key(record[1]), default=None)
+
+
+def _switched_on_records(login: Path, plugin: str) -> list[tuple[str, str]]:
+    """Return the records of the installed plugin that the login's settings.json does not switch off."""
+    enabled = _mapping_in(login / SETTINGS_FILE, "enabledPlugins")
+    return [(key, version) for key, version in _installed_records(login, plugin) if enabled.get(key) is not False]
 
 
 def _installed_versions(login: Path, plugin: str) -> list[str]:
@@ -497,20 +504,22 @@ def _installed_versions(login: Path, plugin: str) -> list[str]:
 
 def _installed_records(login: Path, plugin: str) -> list[tuple[str, str]]:
     """Return the name@marketplace and version of each record of the plugin in the login's installed_plugins.json."""
-    path = login / INSTALLED_PLUGINS_FILE
-    try:
-        records = json.loads(path.read_text(encoding=TEXT_ENCODING))["plugins"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return []
-    if not isinstance(records, dict):
-        return []
     return [
         (key, entry["version"])
-        for key, entries in records.items()
+        for key, entries in _mapping_in(login / INSTALLED_PLUGINS_FILE, "plugins").items()
         if key.partition(MARKETPLACE_SEPARATOR)[0] == plugin and isinstance(entries, list)
         for entry in entries
         if isinstance(entry, dict) and isinstance(entry.get("version"), str)
     ]
+
+
+def _mapping_in(path: Path, key: str) -> dict:
+    """Return the mapping under the key of the JSON file, empty when the file is missing, unreadable, or holds none there."""
+    try:
+        mapping = json.loads(path.read_text(encoding=TEXT_ENCODING))[key]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    return mapping if isinstance(mapping, dict) else {}
 
 
 def _flagged_mode(modes: Modes) -> tuple[DigestMode | None, UnharnessError | None]:

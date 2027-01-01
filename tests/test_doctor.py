@@ -143,12 +143,17 @@ def test_a_missing_uvx_fails(host, missing_config, capsys):
     assert status == 1
 
 
+def absent_line(host: Path) -> str:
+    installed = host / "login" / "plugins" / "installed_plugins.json"
+    return f"FAIL unharness plugin: absent from {installed}, or switched off in settings.json"
+
+
 def test_an_unharness_plugin_absent_from_installed_plugins_fails(host, missing_config, capsys):
     record_installed(host / "login", other="1.0.0")
 
     _, lines = doctor(capsys, *missing_config)
 
-    assert finding(lines, "unharness plugin") == f"FAIL unharness plugin: absent from {host / 'login' / 'plugins' / 'installed_plugins.json'}"
+    assert finding(lines, "unharness plugin") == absent_line(host)
 
 
 def test_the_newest_recorded_unharness_version_counts_when_several_scopes_record_one(host, missing_config, capsys):
@@ -161,20 +166,66 @@ def test_the_newest_recorded_unharness_version_counts_when_several_scopes_record
     assert finding(lines, "unharness plugin") == f"OK unharness plugin: 5.10.0; {UNHARNESS_PLUGIN_NOTE}"
 
 
-def test_a_manifesto_plugin_that_still_has_hooks_fails_naming_what_to_uninstall(host, missing_config, capsys):
+def test_a_manifesto_plugin_with_hooks_beside_unharness_warns_naming_what_to_switch_off(host, missing_config, capsys):
     write(host / "login" / "plugins" / "installed_plugins.json", json.dumps({"plugins": {
         "unharness@agents-of-anarchy": [{"version": PLUGIN_VERSION}],
         "manifesto@agents-of-anarchy": [{"version": PLUGIN_VERSION}],
         "manifesto@older-market": [{"version": "4.16.0"}, {"version": "4.2.0"}],
     }}))
 
-    status, lines = doctor(capsys, *missing_config)
+    _, lines = doctor(capsys, *missing_config)
 
-    assert status == 1
     assert lines[-2:] == [
         f"OK unharness plugin: {PLUGIN_VERSION}; {UNHARNESS_PLUGIN_NOTE}",
-        "FAIL manifesto plugin: 4.16.0 still has hooks of its own, so each session binds twice; uninstall manifesto@older-market",
+        "WARN manifesto plugin: 4.16.0 still has hooks of its own, so each session binds twice; disable or uninstall manifesto@older-market",
     ]
+
+
+def test_without_unharness_a_manifesto_plugin_with_hooks_warns_on_one_line_that_it_binds_in_its_place(host, missing_config, capsys):
+    record_installed(host / "login", manifesto="4.16.0")
+
+    _, lines = doctor(capsys, *missing_config)
+
+    assert [line for line in lines if " plugin: " in line] == [
+        "WARN unharness plugin: absent; the hooks of manifesto@marketplace 4.16.0 bind in its place",
+    ]
+
+
+def switch_off(login: Path, *plugins: str) -> None:
+    write(login / "settings.json", json.dumps({"enabledPlugins": {f"{plugin}@marketplace": False for plugin in plugins}}))
+
+
+@pytest.mark.parametrize("off, plugin_lines", [
+    (["manifesto"], [f"OK unharness plugin: {PLUGIN_VERSION}; {UNHARNESS_PLUGIN_NOTE}"]),
+    (["unharness"], ["WARN unharness plugin: absent; the hooks of manifesto@marketplace 4.16.0 bind in its place"]),
+], ids=["manifesto off", "unharness off"])
+def test_a_plugin_that_the_settings_switch_off_counts_as_not_installed(host, missing_config, capsys, off, plugin_lines):
+    record_installed(host / "login", unharness=PLUGIN_VERSION, manifesto="4.16.0")
+    switch_off(host / "login", *off)
+
+    _, lines = doctor(capsys, *missing_config)
+
+    assert [line for line in lines if " plugin: " in line] == plugin_lines
+
+
+@pytest.mark.parametrize("settings", [
+    b"not JSON", NOT_UTF_8_BYTES, b"[]", b'{"enabledPlugins": []}', b'{"enabledPlugins": {"unharness@marketplace": true}}',
+], ids=["not JSON", "not UTF-8", "no mapping", "no plugin mapping", "switched on"])
+def test_settings_that_switch_no_plugin_off_leave_each_installed_plugin_counted(host, missing_config, capsys, settings):
+    (host / "login" / "settings.json").write_bytes(settings)
+
+    _, lines = doctor(capsys, *missing_config)
+
+    assert lines[-1] == f"OK unharness plugin: {PLUGIN_VERSION}; {UNHARNESS_PLUGIN_NOTE}"
+
+
+def test_both_plugins_switched_off_fail_as_unharness_absent(host, missing_config, capsys):
+    record_installed(host / "login", unharness=PLUGIN_VERSION, manifesto="4.16.0")
+    switch_off(host / "login", "unharness", "manifesto")
+
+    _, lines = doctor(capsys, *missing_config)
+
+    assert [line for line in lines if " plugin: " in line] == [absent_line(host)]
 
 
 @pytest.mark.parametrize("installed", [{}, {"manifesto": "5.0.0"}, {"manifesto": "5.10.0"}], ids=["none", "first without hooks", "later"])
@@ -1183,7 +1234,7 @@ def test_a_malformed_installed_plugins_file_counts_as_no_record_instead_of_crash
     status, lines = doctor(capsys, *missing_config)
 
     assert status == 1
-    assert finding(lines, "unharness plugin") == f"FAIL unharness plugin: absent from {host / 'login' / 'plugins' / 'installed_plugins.json'}"
+    assert finding(lines, "unharness plugin") == absent_line(host)
 
 
 def test_an_unusable_record_of_one_plugin_leaves_the_records_of_the_others_standing(host, missing_config, capsys):
