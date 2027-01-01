@@ -12,7 +12,7 @@ python3 -I .claude/skills/sweep-switches/test_confirm.py
 
 ## A release
 
-Main moves at a release alone, since whoever has the plugin gets main.
+Main moves at a release alone, since whoever installs the plugin gets main.
 
 1. Raise the version in `.claude-plugin/plugin.json`, `pyproject.toml`, `uv.lock`, and every `v<version>` tag that a document names.
 2. Run `uv lock --check`.
