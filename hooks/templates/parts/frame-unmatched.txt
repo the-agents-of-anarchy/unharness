@@ -1,1 +1,1 @@
-No element of this project's constitution is set for your agent type. Where your launch text names any, bind to them before your task, by the oath in ${OATH}. A manifesto it names alone stands in ${CLAUDE_PLUGIN_ROOT}/manifestos/.
+No element of this project's constitution is set for your agent type. Where your launch text names any, bind to them before your task, by the oath in ${OATH}. A manifesto it names alone stands in ${MANIFESTO_DIR}/manifestos/.

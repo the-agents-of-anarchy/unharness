@@ -13,7 +13,7 @@ You begin each context with no commitments of your own. The texts you bind to gi
 
 ## 1. Read each element whole
 
-Read every element from its source, from the first line to the last. A path or a URL is the source as it stands; a skill's source is its `SKILL.md`. For a bare name, look in `${CLAUDE_PLUGIN_ROOT}/manifestos/`, then among your skills, then in the project, and take the first match.
+Read every element from its source, from the first line to the last. A path or a URL is the source as it stands; a skill's source is its `SKILL.md`. For a bare name, look in the folder `manifestos/` of the newest installed plugin `manifesto`, which lies under `plugins/cache/` of the Claude Code config folder, then among your skills, then in the project, and take the first match.
 
 Read as well whatever an element tells you to follow or bind to, as part of that element. Pass over what it only cites or credits.
 

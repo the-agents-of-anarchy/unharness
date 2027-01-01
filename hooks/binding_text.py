@@ -9,32 +9,37 @@ from pathlib import Path
 PLUGIN_ROOT = Path(__file__).absolute().parents[1]
 sys.path.insert(0, str(PLUGIN_ROOT / "src"))
 from unharness.config import Element
-from unharness.resolve import FRONTMATTER, PLUGIN_ROOT_PLACEHOLDER, locate, login_dir, read_text
+from unharness.resolve import FRONTMATTER, locate, login_dir, manifesto_plugin_dir, read_text
 
 FRAMES = PLUGIN_ROOT / "hooks" / "templates" / "parts"
 UNMATCHED_FRAME_NAME = "frame-unmatched.txt"
 OATH = PLUGIN_ROOT / "skills" / "manifesto-oath" / "SKILL.md"
 OATH_PLACEHOLDER = "${OATH}"
+OATH_WORDS_FOR_THE_MANIFESTO_FOLDER = (
+    "the folder `manifestos/` of the newest installed plugin `manifesto`, which lies under `plugins/cache/` of the Claude Code config folder"
+)
+MANIFESTO_DIR_PLACEHOLDER = "${MANIFESTO_DIR}"
 ELEMENTS_PLACEHOLDER = "${ELEMENTS}"
 NO_FILE_FOUND = "no file found; look for it by this name"
 
 
-def binding_text(frame_name, elements, project, manifesto_dir, login):
+def binding_text(frame_name, elements, project, registry, login):
     """Return the frame with a line for each element in it and the oath after it, both naming the manifesto folder."""
     text = read_text(FRAMES / frame_name) + FRONTMATTER.sub("", read_text(OATH))
-    lines = [element_line(element, project, manifesto_dir, login) for element in elements]
-    return text.replace(PLUGIN_ROOT_PLACEHOLDER, str(manifesto_dir)).replace(ELEMENTS_PLACEHOLDER, "\n".join(lines))
+    folder = manifesto_plugin_dir(registry, login) / "manifestos"
+    lines = [element_line(element, project, registry, login) for element in elements]
+    return text.replace(OATH_WORDS_FOR_THE_MANIFESTO_FOLDER, f"`{folder}/`").replace(ELEMENTS_PLACEHOLDER, "\n".join(lines))
 
 
-def text_without_elements(manifesto_dir):
+def text_without_elements(registry, login):
     """Return the frame for an agent whose config names no elements, with the path of the oath and the manifesto folder."""
     frame = read_text(FRAMES / UNMATCHED_FRAME_NAME)
-    return frame.replace(OATH_PLACEHOLDER, str(OATH)).replace(PLUGIN_ROOT_PLACEHOLDER, str(manifesto_dir))
+    return frame.replace(OATH_PLACEHOLDER, str(OATH)).replace(MANIFESTO_DIR_PLACEHOLDER, str(manifesto_plugin_dir(registry, login)))
 
 
-def element_line(element, project, manifesto_dir, login):
+def element_line(element, project, registry, login):
     """Return the line that gives an element's name, its purpose, and the path of its file, or the reference or name to look for it by."""
-    path, _ = locate(element, project, manifesto_dir, login)
+    path, _ = locate(element, project, registry, login)
     found = os.path.isfile(path)
     name = element.name if found else element.reference or element.name
     governs = f" governs {element.purpose}" if element.purpose else ""
@@ -44,8 +49,9 @@ def element_line(element, project, manifesto_dir, login):
 def main(frame_name, project, manifesto_dir):
     """Write the binding text of the elements on stdin to stdout."""
     elements = [Element(**fields) for fields in json.load(sys.stdin)]
+    registry = Path(manifesto_dir) if manifesto_dir else None
     login = login_dir(os.environ, Path.home())
-    text = binding_text(frame_name, elements, Path(project), Path(manifesto_dir), login) if elements else text_without_elements(manifesto_dir)
+    text = binding_text(frame_name, elements, Path(project), registry, login) if elements else text_without_elements(registry, login)
     sys.stdout.write(text)
 
 

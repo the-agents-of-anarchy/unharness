@@ -14,15 +14,24 @@ SOURCE = os.path.join(PLUGIN_ROOT, "src")
 sys.path.insert(0, SOURCE)
 from unharness.config import subagent_key
 
-FIRST_PRINCIPLES = os.path.join(PLUGIN_ROOT, "manifestos", "first-principles.md")
+LOGIN = tempfile.TemporaryDirectory()
+MANIFESTOS = os.path.join(LOGIN.name, "plugins", "cache", "market", "manifesto", "5.0.0", "manifestos")
+FIRST_PRINCIPLES = os.path.join(MANIFESTOS, "first-principles.md")
 
 
-def tagline_of(path):
-    with open(path) as f:
-        for line in f:
-            if line.startswith("tagline:"):
-                return line.split(":", 1)[1].strip().strip("\"'")
-    raise AssertionError("no tagline in " + path)
+def tagline_of(name):
+    return f"what {name} holds"
+
+
+def setUpModule():
+    os.makedirs(MANIFESTOS)
+    for name in (*TWELVE_MANIFESTOS, "yagni"):
+        with open(os.path.join(MANIFESTOS, name + ".md"), "w") as f:
+            f.write(f'---\ntagline: "{tagline_of(name)}"\n---\n\nBody.\n')
+
+
+def tearDownModule():
+    LOGIN.cleanup()
 
 
 def run_hook(script, config, stdin="", files=None, setup_dirs=(), hooks=HOOKS, **extra_env):
@@ -38,7 +47,8 @@ def run_hook(script, config, stdin="", files=None, setup_dirs=(), hooks=HOOKS, *
             with open(os.path.join(project, name), "w") as f:
                 f.write(text)
         env = {k: v for k, v in os.environ.items() if k != "UNHARNESS"}
-        env.update(CLAUDE_PLUGIN_ROOT=PLUGIN_ROOT, CLAUDE_PROJECT_DIR=project, **extra_env)
+        env.update(CLAUDE_PLUGIN_ROOT=PLUGIN_ROOT, CLAUDE_PROJECT_DIR=project, CLAUDE_CONFIG_DIR=LOGIN.name)
+        env.update(extra_env)
         result = subprocess.run(
             ["bash", os.path.join(hooks, script)],
             input=stdin, capture_output=True, text=True, env=env, timeout=30,
@@ -106,6 +116,27 @@ class BindingText(unittest.TestCase):
                 self.assertNotIn("name: manifesto-oath", context)
 
 
+class CachedManifestoPlugin(unittest.TestCase):
+    def test_a_session_binds_to_the_file_and_the_tagline_in_the_manifesto_plugin_of_the_logins_cache(self):
+        started = run_hook("session-start.sh", HAPPY)
+        self.assertEqual((started.returncode, started.stderr), (0, ""))
+        self.assertEqual(element_lines(started.stdout), [f"- `first-principles`: {FIRST_PRINCIPLES}"])
+        reminded = run_hook("drift-reminder.sh", HAPPY)
+        self.assertEqual(reminded.stdout.strip(), f'Active bindings: first-principles: "{tagline_of("first-principles")}"')
+
+    def test_without_the_manifesto_plugin_an_element_reads_as_not_found_and_no_hook_fails(self):
+        config = HAPPY + SUBAGENTS.format(name="first-principles")
+        with tempfile.TemporaryDirectory() as login:
+            for script in BINDING_HOOKS:
+                with self.subTest(script):
+                    r = run_hook(script, config, stdin=json.dumps({"agent_type": "worker"}), CLAUDE_CONFIG_DIR=login)
+                    self.assertEqual((r.returncode, r.stderr), (0, ""))
+                    self.assertEqual(element_lines(injected_context(script, r.stdout)),
+                                     ["- `first-principles`: no file found; look for it by this name"])
+            r = run_hook("drift-reminder.sh", config, CLAUDE_CONFIG_DIR=login)
+            self.assertEqual((r.returncode, r.stdout.strip(), r.stderr), (0, "Active bindings: first-principles", ""))
+
+
 FIXED_TEXT_LIMIT = 4_000
 HOOK_TEXT_LIMIT = 10_000
 TWELVE_MANIFESTOS = (
@@ -171,9 +202,8 @@ class ElementLines(unittest.TestCase):
     def test_elements_keep_the_order_of_the_config(self):
         r = run_hook("session-start.sh", "you:\n  - yagni\n  - name: again\n    source: manifesto first-principles\n  - dry\n")
         self.assertEqual(r.returncode, 0, r.stderr)
-        manifestos = os.path.join(PLUGIN_ROOT, "manifestos")
         self.assertEqual(element_lines(r.stdout),
-                         [f"- `yagni`: {manifestos}/yagni.md", f"- `again`: {FIRST_PRINCIPLES}", f"- `dry`: {manifestos}/dry.md"])
+                         [f"- `yagni`: {MANIFESTOS}/yagni.md", f"- `again`: {FIRST_PRINCIPLES}", f"- `dry`: {MANIFESTOS}/dry.md"])
 
     def test_a_bare_item_with_a_colon_is_a_name_and_crashes_nothing(self):
         for script in MAIN_SESSION_HOOKS:
@@ -195,9 +225,9 @@ class ManifestoFolder(unittest.TestCase):
         self.assertIn(f"look in `{manifestos}/`", r.stdout)
         self.assertNotIn(PLUGIN_ROOT_PLACEHOLDER, r.stdout)
 
-    def test_the_oath_names_the_folder_of_the_plugin_without_a_manifesto_dir(self):
+    def test_the_oath_names_the_folder_of_the_manifesto_plugin_without_a_manifesto_dir(self):
         r = run_hook("session-start.sh", HAPPY)
-        self.assertIn(f"look in `{PLUGIN_ROOT}/manifestos/`", r.stdout)
+        self.assertIn(f"look in `{MANIFESTOS}/`", r.stdout)
         self.assertNotIn(PLUGIN_ROOT_PLACEHOLDER, r.stdout)
 
 
@@ -415,7 +445,7 @@ class SubagentStart(unittest.TestCase):
                 self.assertEqual(
                     injected_context("subagent-start.sh", r.stdout),
                     f"{NO_ROLE_MATCH} Where your launch text names any, bind to them before your task, by the oath in "
-                    f"{PLUGIN_ROOT}/skills/manifesto-oath/SKILL.md. A manifesto it names alone stands in {PLUGIN_ROOT}/manifestos/.")
+                    f"{PLUGIN_ROOT}/skills/manifesto-oath/SKILL.md. A manifesto it names alone stands in {MANIFESTOS}/.")
 
     def test_a_type_without_elements_is_pointed_to_the_folder_that_manifesto_dir_sets(self):
         r = run_hook("subagent-start.sh", "manifesto_dir: reg\n" + HAPPY, stdin=json.dumps({"agent_type": "worker"}))
@@ -476,17 +506,11 @@ class DriftReminder(unittest.TestCase):
 
     def test_a_manifesto_source_names_the_file_whatever_the_element_is_called(self):
         r = run_hook("drift-reminder.sh", "you:\n  - name: fp\n    source: manifesto first-principles\n")
-        self.assertEqual(r.stdout.strip(), 'Active bindings: fp: "' + tagline_of(FIRST_PRINCIPLES) + '"')
+        self.assertEqual(r.stdout.strip(), f'Active bindings: fp: "{tagline_of("first-principles")}"')
 
     def test_a_skill_or_a_file_element_prints_its_bare_name(self):
         r = run_hook("drift-reminder.sh", "you:\n  - name: first-principles\n    source: skill a:b\n")
         self.assertEqual(r.stdout.strip(), "Active bindings: first-principles")
-
-    def test_happy_path_prints_tagline_from_bundled_file(self):
-        r = run_hook("drift-reminder.sh", HAPPY)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("Active bindings: first-principles", r.stdout)
-        self.assertIn(tagline_of(FIRST_PRINCIPLES), r.stdout)
 
     def test_a_block_scalar_in_frontmatter_surfaces_its_message_and_the_name_prints_bare(self):
         r = run_hook("drift-reminder.sh", "manifesto_dir: reg\nyou:\n  - folded\n",

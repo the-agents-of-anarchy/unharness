@@ -1,7 +1,5 @@
 #!/bin/bash
 
-DEFAULT_MANIFESTO_DIR="${CLAUDE_PLUGIN_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}"
-
 CONFIG_MODULE="$SCRIPT_DIR/../src/unharness/config.py"
 MISSING_CONFIG_STATUS=2
 
@@ -56,9 +54,7 @@ print(config["directory"])
 
     YOU_STACK=$(printf '%s\n' "$out" | sed -n '1p')
     SUBAGENT_SECTION=$(printf '%s\n' "$out" | sed -n '2p')
-    local dir_override
-    dir_override=$(printf '%s\n' "$out" | sed -n '3p')
-    MANIFESTO_DIR="${dir_override:-$DEFAULT_MANIFESTO_DIR}"
+    MANIFESTO_DIR=$(printf '%s\n' "$out" | sed -n '3p')
     CONFIG_DIR=$(printf '%s\n' "$out" | sed -n '4p')
 
     export YOU_STACK SUBAGENT_SECTION MANIFESTO_DIR CONFIG_DIR

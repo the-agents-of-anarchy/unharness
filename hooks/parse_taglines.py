@@ -4,9 +4,11 @@
 import json
 import os
 import sys
+from pathlib import Path
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "unharness"))
-from config import MANIFESTO_SOURCE, TEXT_ENCODING, UnharnessError, parse_yaml
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+from unharness.config import MANIFESTO_SOURCE, TEXT_ENCODING, UnharnessError, parse_yaml
+from unharness.resolve import login_dir, manifesto_plugin_dir
 
 FRONTMATTER_FENCE = "---"
 
@@ -41,7 +43,8 @@ def binding(element, manifesto_dir):
 
 def main():
     stack = json.loads(os.environ.get("YOU_STACK") or "[]")
-    manifesto_dir = os.environ["MANIFESTO_DIR"]
+    configured = os.environ["MANIFESTO_DIR"]
+    manifesto_dir = manifesto_plugin_dir(Path(configured) if configured else None, login_dir(os.environ, Path.home()))
     if stack:
         print("Active bindings: " + " · ".join(binding(element, manifesto_dir) for element in stack))
 
