@@ -41,6 +41,6 @@ Before an output leaves, check it against each commitment. Fix what you find and
 
 ## 5. Pass it on, and lay it down
 
-An agent you launch binds before it works; the skill `manifesto:require-binding` shows the ways to have it do so.
+An agent you launch binds before it works; the skill `unharness:require-binding` shows the ways to have it do so.
 
 When the user revokes the binding, confirm it in a line and work without it.

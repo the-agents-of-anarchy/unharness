@@ -8,7 +8,7 @@ description: >
 <know-the-terms>
 The launching agent starts a subagent and receives its final message. The launch text is the first message the launching agent sends the subagent. A binding order is a sentence of the launch text that commands the subagent to bind to named elements before the work. A mechanic is an act that a harness, the program an agent runs in, lets the agent perform.
 
-The skill `manifesto:manifesto-oath` defines a binding and, in its step 3, what the binding report holds.
+The skill `unharness:manifesto-oath` defines a binding and, in its step 3, what the binding report holds.
 
 `unharness` stands for `${CLAUDE_PLUGIN_ROOT}/bin/unharness`, run from the project folder; the config is `.manifestos/config.yaml` in that folder or, only when that file is absent, the `## Active Manifestos` section of the folder's `CLAUDE.md`.
 </know-the-terms>
@@ -26,7 +26,7 @@ W1 to W3 carry to the subagent the demand to bind.
 **W2, a binding order in the launch text**
 - **Needs:** the launch text, which every launching agent writes.
 - **Shows:** what W1 shows and no more.
-- **Launch text:** the binding order as a command, "Bind to X — show your commitments before working", where X is every element the work needs, both those the hook names and those its stack lacks, and never as the declaration "You operate under X", which demands no output; the path or URL of each element whose path the hook does not give; and the task. Where the hook injects nothing, the launch text also names the oath, as the skill `manifesto:manifesto-oath` or as the path of its `SKILL.md`.
+- **Launch text:** the binding order as a command, "Bind to X — show your commitments before working", where X is every element the work needs, both those the hook names and those its stack lacks, and never as the declaration "You operate under X", which demands no output; the path or URL of each element whose path the hook does not give; and the task. Where the hook injects nothing, the launch text also names the oath, as the skill `unharness:manifesto-oath` or as the path of its `SKILL.md`.
 - **When lacking:** a subagent that cannot read a named source cannot load the element, and by the oath "a binding to a guess binds you to nothing". The launch text then carries the element's text, which `unharness stack --agent TYPE` prints for a type whose stack holds the element.
 - **Fits:** a silent hook, and a hook that names too little, as for a type without a key, an element the config omits, or a launch that needs one element more.
 
@@ -45,7 +45,7 @@ W4 to W7 bring the binding report to the launching agent.
 - **Needs:** the final message, which every launching agent reads.
 - **Shows:** the binding report beside the result, once the work is done.
 - **Launch text:** the binding order of W2, the order to open the final message with the binding report, and the task.
-- **When lacking:** no launching agent lacks the mechanic, but a subagent whose definition fixes its final message cannot comply. The plugin's `maximalist-reviewer`, for one, must return "the report path as the whole final message"; W5 serves such a subagent.
+- **When lacking:** no launching agent lacks the mechanic, but a subagent whose definition fixes its final message cannot comply. The plugin `manifesto`'s `maximalist-reviewer`, for one, must return "the report path as the whole final message"; W5 serves such a subagent.
 - **Fits:** work for which evidence after the work is enough, since a wrong binding costs one rejected result and one relaunch.
 
 **W5, a binding report written to a file**
