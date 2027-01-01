@@ -283,7 +283,7 @@ def _plugins(arguments: argparse.Namespace) -> str:
     config = load(arguments.config)
     you, _ = _agent_to_bind(config, None)
     agents = [you, *config.subagents.values()]
-    return "\n".join(stack_plugins([element for agent in agents for element in agent.stack]))
+    return "\n".join(stack_plugins([element for agent in agents for element in agent.stack], config.registry))
 
 
 def _diff(arguments: argparse.Namespace, login: Path) -> int:

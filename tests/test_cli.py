@@ -561,15 +561,15 @@ def test_plugins_names_each_plugin_of_every_agent_once_in_order(login, tmp_path)
 
     run = unharness(login, "plugins", cwd=tmp_path)
 
-    assert (run.returncode, run.stdout, run.stderr) == (0, "agent-conduct\nmanifesto\npeers\n", "")
+    assert (run.returncode, run.stdout, run.stderr) == (0, "agent-conduct\nmanifesto\npeers\nunharness\n", "")
 
 
-def test_plugins_names_manifesto_for_its_hooks_when_no_element_comes_from_it(login, tmp_path):
+def test_plugins_names_unharness_for_its_hooks_and_manifesto_only_when_an_element_comes_from_it(login, tmp_path):
     write(tmp_path / ".manifestos/config.yaml", "you:\n  - name: ask\n    source: skill peers:ask\n")
 
     run = unharness(login, "plugins", cwd=tmp_path)
 
-    assert (run.returncode, run.stdout) == (0, "manifesto\npeers\n")
+    assert (run.returncode, run.stdout) == (0, "peers\nunharness\n")
 
 
 def test_plugins_leaves_out_files_plain_skills_and_blocks(login, tmp_path):
@@ -580,7 +580,7 @@ def test_plugins_leaves_out_files_plain_skills_and_blocks(login, tmp_path):
 
     run = unharness(login, "plugins", cwd=tmp_path)
 
-    assert (run.returncode, run.stdout) == (0, "manifesto\n")
+    assert (run.returncode, run.stdout) == (0, "manifesto\nunharness\n")
 
 
 @pytest.mark.parametrize("config", [None, "you:\n", "you:\n  - source: skill peers:ask\n"], ids=["absent", "empty stack", "bad element"])
@@ -599,4 +599,14 @@ def test_plugins_reads_the_config_alone(tmp_path):
 
     run = unharness(tmp_path / "no-login", "plugins", cwd=tmp_path)
 
-    assert (run.returncode, run.stdout, run.stderr) == (0, "agent-conduct\nmanifesto\n", "")
+    assert (run.returncode, run.stdout, run.stderr) == (0, "agent-conduct\nunharness\n", "")
+
+
+def test_plugins_names_manifesto_under_a_manifesto_dir_for_a_skill_of_that_plugin(tmp_path):
+    write(tmp_path / ".manifestos/config.yaml", (
+        "manifesto_dir: nowhere\nyou:\n  - name: writing\n    source: skill manifesto:manifesto-writing\n"
+    ))
+
+    run = unharness(tmp_path / "no-login", "plugins", cwd=tmp_path)
+
+    assert (run.returncode, run.stdout) == (0, "manifesto\nunharness\n")

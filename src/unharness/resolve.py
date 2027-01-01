@@ -15,6 +15,7 @@ PLUGIN_ROOT_PLACEHOLDER = "${CLAUDE_PLUGIN_ROOT}"
 FRONTMATTER = re.compile(r"\A---\n(?=[A-Za-z_][\w-]*:).*?\n---\n", re.S)
 LOGIN_VARIABLE = "CLAUDE_CONFIG_DIR"
 MANIFESTO_PLUGIN = "manifesto"
+UNHARNESS_PLUGIN = "unharness"
 PLUGIN_SKILL_SEPARATOR = ":"
 PLUGINS_VERB = "plugins"
 NOT_UTF_8_TEXT = "not UTF-8 text"
@@ -53,10 +54,10 @@ def resolve_stack(elements: list[Element], directory: Path, registry: Path | Non
     return [_resolve_element(element, directory, registry, login) for element in elements]
 
 
-def stack_plugins(elements: list[Element]) -> list[str]:
-    """Return the plugins the elements take their text from and the manifesto plugin, whose hooks bind subagents, sorted, each once."""
-    named = {skill_plugin(element) for element in elements}
-    return sorted(named - {None} | {MANIFESTO_PLUGIN})
+def stack_plugins(elements: list[Element], registry: Path | None) -> list[str]:
+    """Return the plugins the elements take their text from and the unharness plugin, whose hooks bind subagents, sorted, each once."""
+    named = {_login_plugin(element, registry) for element in elements}
+    return sorted(named - {None} | {UNHARNESS_PLUGIN})
 
 
 def skill_plugin(element: Element) -> str | None:
