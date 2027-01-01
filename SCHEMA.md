@@ -58,7 +58,7 @@ you:
 2. Only when that file is absent: the `## Active Manifestos` section of the `CLAUDE.md` in the project folder, the folder that holds `.manifestos/`, up to the next `## ` heading, read as the same YAML.
 3. Neither: the hooks stay silent; `unharness` stops with `no config: tried <path> and the Active Manifestos section of <CLAUDE.md path>`.
 
-One module reads it: `unharness/src/unharness/config.py`. The hooks run it with `python3 <config> --json --project <folder>`, which prints `directory` (the project folder), `registry` (the resolved `manifesto_dir`, or empty), and each element's `name`, `purpose`, `source_type`, and `reference`; `unharness` imports it. It needs only the standard library and runs on Python 3.9 or later when run as a script, as does `hooks/binding_text.py`, which imports it and `resolve.py`. Since `--json` prints each agent's stack alone, under `you` and under each key of `subagents`, whichever form the agent takes, and prints no block, the hooks read a mapping agent as they read a list and ignore its blocks.
+One module reads it: `src/unharness/config.py`. The hooks run it with `python3 <config> --json --project <folder>`, which prints `directory` (the project folder), `registry` (the resolved `manifesto_dir`, or empty), and each element's `name`, `purpose`, `source_type`, and `reference`; `unharness` imports it. It needs only the standard library and runs on Python 3.9 or later when run as a script, as does `hooks/binding_text.py`, which imports it and `resolve.py`. Since `--json` prints each agent's stack alone, under `you` and under each key of `subagents`, whichever form the agent takes, and prints no block, the hooks read a mapping agent as they read a list and ignore its blocks.
 
 ---
 
@@ -119,7 +119,7 @@ A block name is one word. The names `harness`, `constitution`, `interplay`, `com
 |-------|------|----------|---------|-------------|
 | `you` | list of elements, or a mapping with `stack:` and `blocks:` | no | empty | The orchestrator's constitution, and in the mapping form its blocks. |
 | `subagents` | mapping of role to an agent: a list of elements, or a mapping with `stack:` and `blocks:` | no | empty | Constitutions by agent type, and in the mapping form their blocks. A role with no value is an empty stack with no blocks. |
-| `manifesto_dir` | string (path) | no | hooks: `${CLAUDE_PLUGIN_ROOT}`; `unharness`: the manifesto plugin at its highest version in the plugin cache | The folder whose `manifestos/` subfolder is the registry. Ignored in the flat list form. A relative path resolves against the project folder, the folder that holds `.manifestos/`, to an absolute path with symlinks followed, in the hooks and in `unharness` alike. |
+| `manifesto_dir` | string (path) | no | the `manifesto` plugin at its highest version in the plugin cache | The folder whose `manifestos/` subfolder is the registry. Ignored in the flat list form. A relative path resolves against the project folder, the folder that holds `.manifestos/`, to an absolute path with symlinks followed, in the hooks and in `unharness` alike. |
 
 Any other top-level key is ignored.
 
@@ -226,7 +226,7 @@ Every hook reads an agent's stack alone, through `config.py --json`, and ignores
 
 ### SessionStart
 
-Reads the config through `config.py --json` and injects a frame, which holds one line for each `you:` element in the config's order, and after it the body of `skills/manifesto-oath/SKILL.md` without its frontmatter. Compaction has a frame of its own; startup, resume, and `/clear` share one. In the injected text, `${CLAUDE_PLUGIN_ROOT}` is replaced by the manifesto folder: the one `manifesto_dir` sets, else the plugin's own.
+Reads the config through `config.py --json` and injects a frame, which holds one line for each `you:` element in the config's order, and after it the body of `skills/manifesto-oath/SKILL.md` without its frontmatter. Compaction has a frame of its own; startup, resume, and `/clear` share one. The oath and the frame for an agent without elements name the manifesto folder by its whole path: the one `manifesto_dir` sets, else the `manifesto` plugin at its highest cached version.
 
 | Element | Line |
 |---------|------|
@@ -234,7 +234,7 @@ Reads the config through `config.py --json` and injects a frame, which holds one
 | without a purpose | `` - `<name>`: <absolute path> `` |
 | whose file does not exist | the same line, ending in `no file found; look for it by this name` in place of the path; the name is the element's reference, such as `agent-conduct:write-well`, when it has one |
 
-The path is the file under [Source types](#source-types), and `locate` in `unharness/src/unharness/resolve.py` finds it for the hooks and for `unharness` alike. Without a `manifesto_dir`, the hooks take a registry manifesto from the plugin's own folder. A missing file stops no hook.
+The path is the file under [Source types](#source-types), and `locate` in `src/unharness/resolve.py` finds it for the hooks and for `unharness` alike. Without a `manifesto_dir`, both take a registry manifesto from the `manifesto` plugin at its highest cached version. A missing file stops no hook.
 
 The frame tells the session how to take an element the user adds. For the launching of subagents, the oath names the skill `require-binding`, which maps the ways to require a subagent's binding.
 
@@ -266,7 +266,7 @@ When `UNHARNESS` is set and not `0`, both SessionStart hooks and UserPromptSubmi
 
 ### Launch switches
 
-`unharness launch` passes the switches that `plugin/unharness/src/unharness/switches.json` records. The strip table in the Unharness section of [`README.md`](README.md) lists each one and says whether a Claude Code docs page names it; a release may drop an undocumented switch. `launch` picks the entries verified at one registry version, chosen from the launcher's version or from `--claude-version X.Y.Z`; the Unharness section of [`README.md`](README.md) states the rule and its fallbacks.
+`unharness launch` passes the switches that `src/unharness/switches.json` records. The strip table in the Unharness section of [`README.md`](README.md) lists each one and says whether a Claude Code docs page names it; a release may drop an undocumented switch. `launch` picks the entries verified at one registry version, chosen from the launcher's version or from `--claude-version X.Y.Z`; the Unharness section of [`README.md`](README.md) states the rule and its fallbacks.
 
 ### Template architecture
 
@@ -283,9 +283,9 @@ The frames live in `hooks/templates/parts/`:
 
 ---
 
-## Bundled manifestos
+## The manifestos
 
-The plugin carries `manifestos/` and `digests/` in its own folder. Every hook reads `${CLAUDE_PLUGIN_ROOT}/manifestos` (or the `manifesto_dir` override) directly; no hook clones, pulls, or touches the network.
+The `manifesto` plugin carries `manifestos/` and `digests/`. Every hook reads `manifestos/` in its highest cached version (or the `manifesto_dir` override) directly; no hook clones, pulls, or touches the network.
 
 ---
 
